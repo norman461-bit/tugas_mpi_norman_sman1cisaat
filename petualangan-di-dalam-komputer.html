@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Petualangan di Dalam Komputer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: petualangan ceria untuk siswa SMA, hangat tapi akurat secara materi.
+   IDEA: papan sirkuit (motherboard) sebagai peta kota; siswa menjadi "Bit", paket data yang berkeliling.
+   PICTURE: peta motherboard SVG dengan jalur tembaga, tiap komponen adalah wilayah petualangan.
+   COLOUR and TYPE: hijau PCB tua, tembaga, panel silikon terang; Baloo 2 untuk judul, Nunito untuk teks.
+   LAYOUT: peta besar di atas, panel misi satu kolom, panduan guru di bawah. */
+:root{color-scheme:dark;--pcb:#0c3a31;--pcb2:#124c40;--trace:#1d6b58;--cu:#e3a046;--cu2:#f6c879;--silk:#f6f3ea;--ink:#13241f;--mut:#5b6b65;--ok:#1f8f5f;--bad:#d9434a;--blue:#2f6fd6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pcb);color:#eaf3ef;font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;
+ background-image:radial-gradient(circle at 20% 10%,#14564877,transparent 40%),radial-gradient(circle at 90% 80%,#0a2e2788,transparent 50%)}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.08;margin:0 0 .4em;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,48px);color:var(--cu2)}
+h2{font-size:clamp(24px,3.4vw,32px)}
+h3{font-size:20px}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px)}
+header.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:14px}
+header.top p{margin:0;max-width:60ch;color:#cfe3dc}
+.hud{display:flex;gap:10px;flex-wrap:wrap}
+.pill{background:#0006;border:1px solid var(--trace);border-radius:999px;padding:6px 14px;font-weight:800;white-space:nowrap}
+.pill b{color:var(--cu2)}
+.board{background:var(--pcb2);border:2px solid var(--trace);border-radius:22px;overflow:hidden;box-shadow:0 18px 40px #0007}
+#map{display:block;width:100%;height:auto}
+.node{cursor:pointer}
+.node:focus{outline:none}.node:focus .chipbody{stroke:#fff;stroke-width:4}
+.node.locked{cursor:not-allowed;filter:saturate(.25) brightness(.65)}
+.node:not(.locked):hover .chipbody{filter:brightness(1.15)}
+.panel{background:var(--silk);color:var(--ink);border-radius:20px;padding:clamp(18px,3vw,32px);margin-top:20px;box-shadow:0 14px 30px #0006}
+.panel p{max-width:70ch}
+.row{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.guide{flex:0 0 110px}
+.bubble{flex:1 1 300px;background:#fff;border:2px solid #d9d2bd;border-radius:16px;padding:14px 18px;position:relative;font-size:17px}
+.bubble:before{content:"";position:absolute;left:-12px;top:28px;border:10px solid transparent;border-right-color:#d9d2bd;border-left:0}
+.lesson{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:start}
+.lesson svg{width:100%;height:auto;background:#fff;border-radius:16px;border:2px solid #e3dcc6}
+.lesson ul{padding-left:1.2em;margin:.4em 0}.lesson li{margin:.25em 0}
+.key{background:#fff4dc;border-left:5px solid var(--cu);padding:10px 14px;border-radius:8px;margin-top:10px}
+.btn{font:800 16px Nunito,sans-serif;min-height:46px;padding:10px 20px;border-radius:12px;border:0;cursor:pointer;background:var(--cu);color:#2a1a05;box-shadow:0 4px 0 #a96b1e}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #a96b1e}
+.btn.sec{background:#e7e2d3;color:var(--ink);box-shadow:0 4px 0 #bdb59c}
+.btn:focus-visible,.opt:focus-visible,.card:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px;align-items:center}
+.steps{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.steps i{width:28px;height:8px;border-radius:4px;background:#ddd5bf}.steps i.on{background:var(--cu)}.steps i.done{background:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:14px 0}
+.card{background:#fff;border:3px solid #e3dcc6;border-radius:14px;padding:10px;text-align:center;cursor:pointer;font:700 15px Nunito,sans-serif;color:var(--ink);min-height:44px}
+.card svg{width:64px;height:64px;display:block;margin:0 auto 4px}
+.card.sel{border-color:var(--blue);background:#eaf1ff}
+.card.good{border-color:var(--ok);background:#e5f6ec}.card.wrong{border-color:var(--bad);background:#fde9ea}
+.card.lock{cursor:default}
+.match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;margin:14px 0}
+.match .col{display:grid;gap:10px;align-content:start}
+.match .card{text-align:left;padding:12px 14px}
+.opt{display:block;width:100%;text-align:left;background:#fff;border:3px solid #e3dcc6;border-radius:12px;padding:12px 16px;margin:8px 0;font:600 16px Nunito,sans-serif;color:var(--ink);cursor:pointer;min-height:46px}
+.opt.good{border-color:var(--ok);background:#e5f6ec}.opt.wrong{border-color:var(--bad);background:#fde9ea}
+.fb{margin-top:12px;padding:12px 16px;border-radius:12px;font-weight:600;display:none}
+.fb.show{display:block}.fb.ok{background:#e5f6ec;color:#0f5a3a}.fb.no{background:#fde9ea;color:#8a1d22}
+.seq{display:flex;flex-wrap:wrap;gap:8px;min-height:52px;padding:10px;border:2px dashed #cfc6aa;border-radius:12px;margin:10px 0;counter-reset:s}
+.seq span{background:var(--ok);color:#fff;border-radius:10px;padding:8px 12px;font-weight:800;counter-increment:s}
+.seq span:before{content:counter(s) ". "}
+.sim{display:grid;grid-template-columns:minmax(0,1.2fr) 70px minmax(0,1fr);gap:0;align-items:stretch;margin:14px 0}
+.cpu,.ram{background:#fff;border:3px solid #e3dcc6;border-radius:16px;padding:12px}
+.cpu h3,.ram h3{font-size:18px;margin-bottom:8px}
+.regs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.reg{background:#f3efe2;border-radius:10px;padding:6px 8px;transition:background .4s}
+.reg small{display:block;color:var(--mut);font-weight:800;font-size:13px}
+.reg b{font-size:18px;white-space:nowrap}
+.unit{display:flex;gap:8px;margin-bottom:8px}.unit div{flex:1;border-radius:10px;padding:6px 8px;font-weight:800;text-align:center;background:#e9f0ff;color:#1d3f86;transition:background .4s}
+.unit div.alu{background:#fff0dd;color:#7a4300}
+.hot{background:#ffe08a!important}
+.bus{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:0 6px}
+.bus i{height:8px;border-radius:4px;background:#cfc6aa;display:block;transition:background .3s}
+.bus.go i{background:var(--cu);animation:pulse .6s ease}
+@keyframes pulse{50%{transform:scaleX(1.15)}}
+.ram table{width:100%;border-collapse:collapse;font-size:15px}
+.ram td{padding:5px 8px;border-bottom:1px solid #eee6cf}.ram td:first-child{color:var(--mut);width:3.5em;font-weight:800}
+.ram tr.pc td{background:#e9f0ff}.ram tr.hot td{background:#ffe08a}
+.log{background:#13241f;color:#d9f2e7;border-radius:12px;padding:12px 14px;font-size:15px;min-height:70px;margin-top:10px}
+.phase{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.boss{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:center}
+.bar{height:16px;background:#e3dcc6;border-radius:8px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--bad);transition:width .5s}
+.hearts{font-size:20px;color:var(--bad);letter-spacing:4px}
+.cert{border:6px double var(--cu);border-radius:18px;padding:24px;text-align:center;background:#fffdf6}
+.cert input{font:700 18px Nunito,sans-serif;padding:10px 14px;border-radius:10px;border:2px solid #cfc6aa;width:min(100%,360px);text-align:center}
+.stars{color:var(--cu);font-size:22px;letter-spacing:2px}
+.teacher{margin-top:28px;background:#0a2f28;border:1px solid var(--trace);border-radius:20px;padding:clamp(18px,3vw,30px)}
+.teacher h2{color:var(--cu2)}
+.teacher .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.teacher li{margin:.3em 0}
+.small{font-size:14px;color:var(--mut)}
+.teacher .small{color:#a9c4ba}
+.shake{animation:shake .35s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:760px){.lesson{grid-template-columns:minmax(0,1fr)}.match{grid-template-columns:minmax(0,1fr)}
+ .sim{grid-template-columns:minmax(0,1fr)}.bus{flex-direction:row;padding:8px 0}.bus i{flex:1;height:8px}
+ .guide{flex-basis:70px}.bubble:before{display:none}.boss{grid-template-columns:80px minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="chip" viewBox="0 0 120 130">
+   <g stroke="#7a4a12" stroke-width="5" stroke-linecap="round">
+    <path d="M22 50h-12M22 70h-12M22 90h-12M98 50h12M98 70h12M98 90h12"/>
+   </g>
+   <line x1="60" y1="28" x2="60" y2="8" stroke="#13241f" stroke-width="4"/><circle cx="60" cy="8" r="7" fill="#e3a046"/>
+   <rect x="20" y="28" width="80" height="84" rx="16" fill="#1d2b27"/>
+   <rect x="20" y="28" width="80" height="10" rx="5" fill="#33473f"/>
+   <rect x="32" y="48" width="56" height="30" rx="12" fill="#bff0dc"/>
+   <circle cx="48" cy="63" r="6" fill="#13241f"/><circle cx="72" cy="63" r="6" fill="#13241f"/>
+   <circle cx="50" cy="61" r="2" fill="#fff"/><circle cx="74" cy="61" r="2" fill="#fff"/>
+   <path d="M46 90q14 10 28 0" stroke="#e3a046" stroke-width="5" fill="none" stroke-linecap="round"/>
+   <text x="60" y="106" font-size="9" text-anchor="middle" fill="#8fb3a6" font-family="Nunito" font-weight="800">CHIP-12</text>
+  </symbol>
+  <symbol id="bit" viewBox="0 0 60 60">
+   <ellipse cx="30" cy="55" rx="16" ry="4" fill="#0005"/>
+   <circle cx="30" cy="28" r="22" fill="#2f6fd6" stroke="#fff" stroke-width="3"/>
+   <text x="30" y="36" text-anchor="middle" font-size="22" font-weight="800" fill="#fff" font-family="Baloo 2">01</text>
+  </symbol>
+  <symbol id="glitch" viewBox="0 0 120 120">
+   <path d="M60 8l14 18 22-6-2 22 20 10-16 16 10 20-22 2-6 22-20-14-20 14-6-22-22-2 10-20L6 52l20-10-2-22 22 6z" fill="#d9434a"/>
+   <rect x="34" y="46" width="20" height="14" fill="#fff"/><rect x="66" y="46" width="20" height="14" fill="#fff"/>
+   <rect x="42" y="50" width="8" height="8" fill="#13241f"/><rect x="70" y="50" width="8" height="8" fill="#13241f"/>
+   <path d="M38 80h44l-6-6-6 6-6-6-6 6-6-6-6 6-6-6z" fill="#13241f"/>
+  </symbol>
+  <!-- ikon perangkat -->
+  <symbol id="i-keyboard" viewBox="0 0 64 64"><rect x="4" y="18" width="56" height="30" rx="5" fill="#3a4a45"/><g fill="#e8efe9"><rect x="9" y="23" width="7" height="6" rx="1"/><rect x="19" y="23" width="7" height="6" rx="1"/><rect x="29" y="23" width="7" height="6" rx="1"/><rect x="39" y="23" width="7" height="6" rx="1"/><rect x="49" y="23" width="6" height="6" rx="1"/><rect x="9" y="32" width="7" height="6" rx="1"/><rect x="19" y="32" width="7" height="6" rx="1"/><rect x="29" y="32" width="7" height="6" rx="1"/><rect x="39" y="32" width="16" height="6" rx="1"/><rect x="16" y="41" width="32" height="4" rx="1"/></g></symbol>
+  <symbol id="i-mouse" viewBox="0 0 64 64"><path d="M32 4v12" stroke="#3a4a45" stroke-width="3"/><rect x="18" y="16" width="28" height="42" rx="14" fill="#3a4a45"/><path d="M18 30h28M32 16v14" stroke="#e8efe9" stroke-width="2"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 64 64"><rect x="24" y="6" width="16" height="30" rx="8" fill="#3a4a45"/><path d="M16 30a16 16 0 0 0 32 0M32 46v10M22 58h20" stroke="#3a4a45" stroke-width="4" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-scanner" viewBox="0 0 64 64"><rect x="6" y="28" width="52" height="22" rx="4" fill="#3a4a45"/><path d="M8 28l6-12h38l4 12z" fill="#7d8f88"/><rect x="12" y="36" width="40" height="4" fill="#7ef0c2"/></symbol>
+  <symbol id="i-webcam" viewBox="0 0 64 64"><circle cx="32" cy="26" r="18" fill="#3a4a45"/><circle cx="32" cy="26" r="9" fill="#9cc7ff"/><circle cx="32" cy="26" r="4" fill="#13241f"/><path d="M22 44l-6 12h32l-6-12" fill="#7d8f88"/></symbol>
+  <symbol id="i-finger" viewBox="0 0 64 64"><rect x="10" y="8" width="44" height="48" rx="10" fill="#3a4a45"/><g stroke="#7ef0c2" stroke-width="2.5" fill="none"><path d="M22 40c0-14 4-20 10-20s10 6 10 20"/><path d="M27 42c0-12 2-16 5-16s5 4 5 16"/><path d="M32 32v12"/></g></symbol>
+  <symbol id="i-monitor" viewBox="0 0 64 64"><rect x="4" y="8" width="56" height="36" rx="4" fill="#3a4a45"/><rect x="8" y="12" width="48" height="28" fill="#9cc7ff"/><path d="M26 44l-4 10h20l-4-10" fill="#7d8f88"/></symbol>
+  <symbol id="i-printer" viewBox="0 0 64 64"><rect x="16" y="6" width="32" height="16" fill="#fff" stroke="#3a4a45" stroke-width="2"/><rect x="4" y="20" width="56" height="24" rx="5" fill="#3a4a45"/><rect x="16" y="38" width="32" height="20" fill="#fff" stroke="#3a4a45" stroke-width="2"/><path d="M21 46h22M21 51h16" stroke="#7d8f88" stroke-width="2"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 64 64"><rect x="16" y="4" width="32" height="56" rx="6" fill="#3a4a45"/><circle cx="32" cy="18" r="6" fill="#7d8f88"/><circle cx="32" cy="40" r="12" fill="#7d8f88"/><circle cx="32" cy="40" r="5" fill="#13241f"/></symbol>
+  <symbol id="i-projector" viewBox="0 0 64 64"><rect x="4" y="24" width="44" height="22" rx="6" fill="#3a4a45"/><circle cx="36" cy="35" r="7" fill="#9cc7ff"/><path d="M43 30l18-10v30l-18-10z" fill="#ffe08a" opacity=".8"/></symbol>
+  <symbol id="i-headphone" viewBox="0 0 64 64"><path d="M12 38v-6a20 20 0 0 1 40 0v6" stroke="#3a4a45" stroke-width="5" fill="none"/><rect x="6" y="36" width="12" height="20" rx="5" fill="#3a4a45"/><rect x="46" y="36" width="12" height="20" rx="5" fill="#3a4a45"/></symbol>
+  <symbol id="i-touch" viewBox="0 0 64 64"><rect x="14" y="4" width="36" height="56" rx="6" fill="#3a4a45"/><rect x="18" y="10" width="28" height="42" fill="#9cc7ff"/><circle cx="32" cy="31" r="7" fill="none" stroke="#fff" stroke-width="2.5"/></symbol>
+ </defs>
+</svg>
+
+<div class="wrap">
+ <header class="top">
+  <div>
+   <h1>Petualangan di Dalam Komputer</h1>
+   <p>Kamu adalah <b>Bit</b>, sebuah paket data kecil. Bersama Prof. Chip, jelajahi kota motherboard dan pelajari bagaimana komputer bekerja dari tombol ditekan sampai hasil tampil di layar.</p>
+  </div>
+  <div class="hud" aria-live="polite">
+   <span class="pill">Skor <b id="hScore">0</b></span>
+   <span class="pill">Bintang <b id="hStar">0</b>/21</span>
+   <span class="pill">Misi <b id="hDone">0</b>/7</span>
+  </div>
+ </header>
+
+ <div class="board"><svg id="map" viewBox="0 0 1000 470" role="img" aria-label="Peta kota motherboard"></svg></div>
+
+ <section class="panel" id="panel" aria-live="polite"></section>
+
+ <section class="teacher">
+  <h2>Panduan untuk guru</h2>
+  <div class="cols">
+   <div>
+    <h3>Identitas</h3>
+    <ul>
+     <li>Mata pelajaran: Informatika, kelas XII (Fase F)</li>
+     <li>Elemen: Sistem Komputer</li>
+     <li>Materi: mekanisme kerja komputer (IPO, bus sistem, memori, CPU, siklus fetch-decode-execute, perangkat output)</li>
+     <li>Durasi: sekitar 2 × 45 menit</li>
+    </ul>
+   </div>
+   <div>
+    <h3>Tujuan pembelajaran</h3>
+    <ul>
+     <li>Menjelaskan alur kerja komputer dari input, proses, penyimpanan, sampai output.</li>
+     <li>Membedakan fungsi bus data, bus alamat, dan bus kontrol.</li>
+     <li>Mengurutkan hierarki memori dan membedakan memori volatil dan nonvolatil.</li>
+     <li>Menjelaskan peran CU, ALU, dan register dalam siklus fetch-decode-execute.</li>
+    </ul>
+   </div>
+   <div>
+    <h3>Langkah penggunaan</h3>
+    <ol>
+     <li>Apersepsi: tanyakan "Apa yang terjadi saat kamu menekan huruf A di keyboard?"</li>
+     <li>Siswa bermain berpasangan, misi 1 sampai 6, lalu melawan Glitch.</li>
+     <li>Siswa mengisi nama di sertifikat dan menyalin hasilnya ke tugas kelas.</li>
+     <li>Refleksi: diskusikan soal yang paling sering salah.</li>
+    </ol>
+    <p class="small">Kemajuan tersimpan di peramban masing-masing siswa. Tombol "Mulai ulang" menghapusnya.</p>
+   </div>
+  </div>
+ </section>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const icon=(id,w=64)=>`<svg viewBox="0 0 64 64" width="${w}" height="${w}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const guide=(w=110)=>`<svg viewBox="0 0 120 130" width="${w}" aria-label="Prof. Chip"><use href="#chip"/></svg>`;
+
+/* ---------- ILUSTRASI MATERI ---------- */
+const ART={
+ipo:`<svg viewBox="0 0 420 260" role="img" aria-label="Diagram input proses output">
+ <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e3a046"/></marker></defs>
+ <rect x="10" y="70" width="110" height="90" rx="14" fill="#e9f0ff"/><text x="65" y="92" text-anchor="middle" font-weight="800" fill="#1d3f86" font-size="15">INPUT</text>
+ <use href="#i-keyboard" x="35" y="96" width="60" height="60"/>
+ <rect x="155" y="60" width="110" height="110" rx="14" fill="#13241f"/><text x="210" y="84" text-anchor="middle" font-weight="800" fill="#f6c879" font-size="15">PROSES</text>
+ <rect x="180" y="96" width="60" height="50" rx="6" fill="#e3a046"/><text x="210" y="127" text-anchor="middle" font-weight="800" fill="#13241f" font-size="16">CPU</text>
+ <rect x="300" y="70" width="110" height="90" rx="14" fill="#e5f6ec"/><text x="355" y="92" text-anchor="middle" font-weight="800" fill="#0f5a3a" font-size="15">OUTPUT</text>
+ <use href="#i-monitor" x="325" y="96" width="60" height="60"/>
+ <rect x="155" y="200" width="110" height="46" rx="12" fill="#fff0dd"/><text x="210" y="228" text-anchor="middle" font-weight="800" fill="#7a4300" font-size="14">PENYIMPANAN</text>
+ <g stroke="#e3a046" stroke-width="4" marker-end="url(#ar)"><line x1="122" y1="115" x2="150" y2="115"/><line x1="267" y1="115" x2="296" y2="115"/><line x1="200" y1="172" x2="200" y2="196"/><line x1="220" y1="198" x2="220" y2="174"/></g>
+ <text x="210" y="30" text-anchor="middle" font-size="13" fill="#5b6b65">data → diolah → informasi</text>
+</svg>`,
+bus:`<svg viewBox="0 0 420 260" role="img" aria-label="Diagram bus sistem">
+ <rect x="14" y="70" width="96" height="120" rx="14" fill="#13241f"/><text x="62" y="136" text-anchor="middle" font-weight="800" fill="#f6c879" font-size="18">CPU</text>
+ <rect x="170" y="20" width="96" height="60" rx="12" fill="#e9f0ff"/><text x="218" y="56" text-anchor="middle" font-weight="800" fill="#1d3f86">RAM</text>
+ <rect x="310" y="20" width="96" height="60" rx="12" fill="#e5f6ec"/><text x="358" y="56" text-anchor="middle" font-weight="800" fill="#0f5a3a">I/O</text>
+ <g stroke-width="8" stroke-linecap="round"><line x1="110" y1="110" x2="400" y2="110" stroke="#2f6fd6"/><line x1="110" y1="150" x2="400" y2="150" stroke="#e3a046"/><line x1="110" y1="190" x2="400" y2="190" stroke="#d9434a"/></g>
+ <g stroke="#9aa9a3" stroke-width="3"><line x1="200" y1="80" x2="200" y2="190"/><line x1="236" y1="80" x2="236" y2="190"/><line x1="340" y1="80" x2="340" y2="190"/><line x1="376" y1="80" x2="376" y2="190"/></g>
+ <g font-size="13" font-weight="800"><text x="120" y="104" fill="#2f6fd6">Bus data (dua arah ⇄)</text><text x="120" y="144" fill="#a96b1e">Bus alamat (satu arah →)</text><text x="120" y="184" fill="#d9434a">Bus kontrol (sinyal perintah)</text></g>
+ <text x="210" y="240" text-anchor="middle" font-size="13" fill="#5b6b65">Semua komponen terhubung lewat jalur bersama</text>
+</svg>`,
+mem:`<svg viewBox="0 0 420 270" role="img" aria-label="Piramida hierarki memori">
+ <g font-weight="800" text-anchor="middle" font-size="14">
+ <path d="M210 14L250 64H170z" fill="#d9434a"/><text x="210" y="56" fill="#fff" font-size="12">Register</text>
+ <path d="M170 68h80l36 46H134z" fill="#e3a046"/><text x="210" y="98" fill="#2a1a05">Cache</text>
+ <path d="M134 118h152l36 46H98z" fill="#2f6fd6"/><text x="210" y="148" fill="#fff">RAM</text>
+ <path d="M98 168h224l36 46H62z" fill="#1f8f5f"/><text x="210" y="198" fill="#fff">SSD</text>
+ <path d="M62 218h296l36 46H26z" fill="#3a4a45"/><text x="210" y="248" fill="#fff">Harddisk / penyimpanan luar</text></g>
+ <g font-size="12" fill="#5b6b65" font-weight="700"><text x="300" y="40">tercepat, termahal,</text><text x="300" y="54">kapasitas kecil</text><text x="6" y="200">terlambat,</text><text x="6" y="214">termurah per GB,</text><text x="6" y="228">kapasitas besar</text></g>
+</svg>`,
+cpu:`<svg viewBox="0 0 420 270" role="img" aria-label="Isi CPU: CU, ALU, register">
+ <rect x="10" y="10" width="400" height="250" rx="20" fill="#13241f"/>
+ <text x="210" y="38" text-anchor="middle" fill="#f6c879" font-weight="800" font-size="16">CPU (prosesor)</text>
+ <rect x="30" y="54" width="170" height="90" rx="12" fill="#e9f0ff"/><text x="115" y="88" text-anchor="middle" font-weight="800" fill="#1d3f86" font-size="16">CU</text><text x="115" y="110" text-anchor="middle" fill="#1d3f86" font-size="12">unit kendali:</text><text x="115" y="126" text-anchor="middle" fill="#1d3f86" font-size="12">mengatur dan mendekode</text>
+ <rect x="220" y="54" width="170" height="90" rx="12" fill="#fff0dd"/><text x="305" y="88" text-anchor="middle" font-weight="800" fill="#7a4300" font-size="16">ALU</text><text x="305" y="110" text-anchor="middle" fill="#7a4300" font-size="12">hitung + − × ÷</text><text x="305" y="126" text-anchor="middle" fill="#7a4300" font-size="12">dan logika (&gt;, =, AND)</text>
+ <g font-size="13" font-weight="800" text-anchor="middle" fill="#13241f">
+ <rect x="30" y="164" width="62" height="40" rx="8" fill="#bff0dc"/><text x="61" y="189">PC</text>
+ <rect x="102" y="164" width="62" height="40" rx="8" fill="#bff0dc"/><text x="133" y="189">IR</text>
+ <rect x="174" y="164" width="62" height="40" rx="8" fill="#bff0dc"/><text x="205" y="189">MAR</text>
+ <rect x="246" y="164" width="62" height="40" rx="8" fill="#bff0dc"/><text x="277" y="189">MDR</text>
+ <rect x="318" y="164" width="72" height="40" rx="8" fill="#bff0dc"/><text x="354" y="189">ACC</text></g>
+ <text x="210" y="234" text-anchor="middle" fill="#bff0dc" font-size="13">Register: memori super cepat di dalam CPU</text>
+</svg>`,
+cycle:`<svg viewBox="0 0 420 270" role="img" aria-label="Siklus fetch decode execute">
+ <defs><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#13241f"/></marker></defs>
+ <g fill="none" stroke="#13241f" stroke-width="4" marker-end="url(#ar2)">
+ <path d="M250 62A100 100 0 0 1 300 190"/><path d="M262 218A100 100 0 0 1 150 218"/><path d="M118 190A100 100 0 0 1 172 62"/></g>
+ <g font-weight="800" text-anchor="middle">
+ <circle cx="210" cy="56" r="44" fill="#2f6fd6"/><text x="210" y="52" fill="#fff" font-size="17">FETCH</text><text x="210" y="70" fill="#dbe7ff" font-size="11">ambil instruksi</text>
+ <circle cx="320" cy="210" r="44" fill="#e3a046"/><text x="320" y="206" fill="#2a1a05" font-size="17">DECODE</text><text x="320" y="224" fill="#2a1a05" font-size="11">terjemahkan</text>
+ <circle cx="100" cy="210" r="44" fill="#1f8f5f"/><text x="100" y="206" fill="#fff" font-size="17">EXECUTE</text><text x="100" y="224" fill="#dcf5e8" font-size="11">kerjakan</text></g>
+ <text x="210" y="160" text-anchor="middle" font-size="13" fill="#5b6b65">diulang miliaran kali</text><text x="210" y="176" text-anchor="middle" font-size="13" fill="#5b6b65">per detik (GHz)</text>
+</svg>`,
+out:`<svg viewBox="0 0 420 260" role="img" aria-label="Perangkat output dan input-output">
+ <rect x="10" y="20" width="400" height="220" rx="18" fill="#f3efe2"/>
+ <use href="#i-monitor" x="30" y="40" width="90" height="90"/><use href="#i-printer" x="165" y="40" width="90" height="90"/><use href="#i-speaker" x="300" y="40" width="90" height="90"/>
+ <g font-weight="800" font-size="13" text-anchor="middle" fill="#13241f"><text x="75" y="146">Monitor</text><text x="210" y="146">Printer</text><text x="345" y="146">Speaker</text></g>
+ <rect x="30" y="164" width="360" height="62" rx="12" fill="#fff"/>
+ <use href="#i-touch" x="44" y="168" width="54" height="54"/>
+ <text x="110" y="190" font-weight="800" font-size="13" fill="#0f5a3a">Perangkat I/O: input sekaligus output</text>
+ <text x="110" y="210" font-size="12" fill="#5b6b65">layar sentuh, modem, kartu jaringan, flashdisk</text>
+</svg>`
+};
+
+/* ---------- DATA LEVEL ---------- */
+const L=[
+{name:"Gerbang Input",x:110,y:120,story:"Selamat datang, Bit! Aku Prof. Chip. Perjalanan kita dimulai di Gerbang Input. Di sinilah tekanan jari di keyboard atau suara dari mikrofon berubah menjadi sinyal listrik digital, yaitu deretan 0 dan 1, agar bisa dimengerti komputer.",
+ art:ART.ipo,lesson:`<h3>Konsep IPO: Input, Proses, Output</h3><ul><li><b>Input</b>: memasukkan data, misalnya keyboard, mouse, mikrofon, scanner.</li><li><b>Proses</b>: CPU mengolah data sesuai instruksi program.</li><li><b>Output</b>: menampilkan hasil olahan sebagai informasi, misalnya monitor dan printer.</li><li><b>Penyimpanan</b>: menyimpan data dan program, sementara (RAM) atau permanen (SSD/HDD).</li></ul><div class="key">Data adalah fakta mentah. Setelah diolah, data menjadi <b>informasi</b>.</div>`,
+ ch:[{t:"pick",q:"Buka gerbangnya! Pilih <b>semua perangkat input</b>, lalu tekan Periksa.",items:[["Keyboard","i-keyboard",1],["Monitor","i-monitor",0],["Mouse","i-mouse",1],["Printer","i-printer",0],["Mikrofon","i-mic",1],["Speaker","i-speaker",0],["Scanner","i-scanner",1],["Webcam","i-webcam",1],["Proyektor","i-projector",0],["Sensor sidik jari","i-finger",1]],exp:"Perangkat input mengubah aksi atau keadaan dunia nyata (tekanan, gerak, suara, cahaya, sidik jari) menjadi data digital. Monitor, printer, speaker, dan proyektor justru mengeluarkan hasil, jadi termasuk output."},
+  {t:"mcq",q:"Saat kamu menekan huruf A pada keyboard, apa yang terjadi pertama kali?",o:["Huruf A langsung muncul di monitor","Keyboard mengubah tekanan tombol menjadi kode biner dan mengirimkannya ke komputer","Huruf A disimpan permanen di harddisk","Printer mencetak huruf A"],a:1,exp:"Setiap tombol punya kode. Keyboard mengirim kode biner itu ke komputer, lalu CPU memprosesnya sebelum hasilnya tampil di layar."}]},
+{name:"Jalan Raya Bus",x:330,y:70,story:"Sinyalmu sudah masuk! Sekarang kita menumpang di Jalan Raya Bus. Bus adalah kumpulan jalur kabel tembaga di motherboard yang menghubungkan CPU, memori, dan perangkat I/O. Ada tiga lajur, dan masing-masing punya tugas berbeda.",
+ art:ART.bus,lesson:`<h3>Bus sistem</h3><ul><li><b>Bus data</b>: membawa data atau instruksi yang sebenarnya. Sifatnya <b>dua arah</b>.</li><li><b>Bus alamat</b>: membawa alamat lokasi memori yang dituju. Sifatnya <b>satu arah</b>, dari CPU.</li><li><b>Bus kontrol</b>: membawa sinyal perintah, misalnya baca (read), tulis (write), clock, dan interupsi.</li></ul><div class="key">Makin lebar bus alamat, makin banyak lokasi memori yang bisa dijangkau. Bus alamat 32 bit menjangkau 2<sup>32</sup> lokasi, sekitar 4 GB.</div>`,
+ ch:[{t:"match",q:"Pasangkan setiap lajur bus dengan tugasnya. Klik nama bus, lalu klik tugasnya.",pairs:[["Bus data","Mengangkut isi data atau instruksi, bisa bolak-balik dua arah"],["Bus alamat","Memberi tahu lokasi memori yang akan dibaca atau ditulis, satu arah dari CPU"],["Bus kontrol","Membawa sinyal perintah seperti baca, tulis, dan detak clock"]],exp:"Analogi: bus alamat seperti alamat rumah di paket, bus data adalah isi paketnya, dan bus kontrol adalah perintah kurir: antar atau ambil."},
+  {t:"mcq",q:"Sebuah prosesor memiliki bus alamat selebar 16 bit. Berapa banyak lokasi memori yang dapat dialamati?",o:["16 lokasi","256 lokasi","65.536 lokasi","1.000.000 lokasi"],a:2,exp:"Jumlah lokasi = 2 pangkat lebar bus. 2^16 = 65.536 lokasi."}]},
+{name:"Gudang Memori",x:560,y:120,story:"Kita tiba di Gudang Memori. Di sini ada banyak gudang dengan kecepatan berbeda. Yang paling dekat dengan CPU paling cepat tetapi paling kecil. Yang paling jauh lambat tetapi muat sangat banyak.",
+ art:ART.mem,lesson:`<h3>Hierarki memori</h3><ul><li><b>Register</b> dan <b>cache</b> berada di dalam atau dekat CPU, sangat cepat.</li><li><b>RAM</b> (memori utama) menyimpan program dan data yang sedang dipakai. RAM bersifat <b>volatil</b>: isinya hilang saat listrik mati.</li><li><b>ROM</b> bersifat <b>nonvolatil</b> dan menyimpan firmware seperti BIOS/UEFI untuk proses booting.</li><li><b>SSD/HDD</b> adalah penyimpanan sekunder, permanen dan berkapasitas besar.</li></ul><div class="key">Cache menyimpan salinan data yang sering dipakai agar CPU tidak terlalu sering menunggu RAM yang lebih lambat.</div>`,
+ ch:[{t:"order",q:"Susun gudang memori dari yang <b>paling cepat</b> ke yang <b>paling lambat</b>. Klik sesuai urutan.",items:["Register","Cache","RAM","SSD","Harddisk"],exp:"Register paling cepat karena ada di dalam CPU. Harddisk paling lambat karena memakai piringan dan head yang bergerak secara mekanis."},
+  {t:"pick",q:"Pilih semua memori yang bersifat <b>volatil</b> (isinya hilang saat komputer dimatikan).",items:[["Register","",1],["ROM","",0],["Cache","",1],["SSD","",0],["RAM","",1],["Flashdisk","",0]],exp:"Register, cache, dan RAM butuh aliran listrik untuk mempertahankan isinya. ROM, SSD, dan flashdisk tetap menyimpan data walau listrik mati."},
+  {t:"mcq",q:"Mengapa dokumen yang belum disimpan bisa hilang ketika listrik padam mendadak?",o:["Karena dokumen masih berada di RAM yang bersifat volatil","Karena ROM terhapus","Karena harddisk rusak","Karena monitor mati"],a:0,exp:"Selama diedit, dokumen ada di RAM. Tombol Simpan menulisnya ke penyimpanan permanen (SSD/HDD)."}]},
+{name:"Istana CPU",x:820,y:90,story:"Inilah Istana CPU, otak komputer! Di dalamnya ada CU, sang pengatur lalu lintas; ALU, sang ahli hitung; dan register, laci-laci kecil super cepat tempat CPU menaruh data yang sedang dikerjakan.",
+ art:ART.cpu,lesson:`<h3>Bagian-bagian CPU</h3><ul><li><b>CU (Control Unit)</b>: mengambil dan mendekode instruksi, lalu mengirim sinyal kontrol ke komponen lain.</li><li><b>ALU (Arithmetic Logic Unit)</b>: mengerjakan operasi aritmetika (+ − × ÷) dan logika (perbandingan, AND, OR, NOT).</li><li><b>Register</b>: PC, IR, MAR, MDR, dan ACC.</li><li><b>Clock</b>: detak yang mengatur irama kerja. 3 GHz berarti 3 miliar detak per detik.</li></ul><div class="key">CPU hanya bisa mengerjakan instruksi yang sudah ada di memori utama. Karena itu program dimuat dulu dari SSD ke RAM.</div>`,
+ ch:[{t:"match",q:"Setiap register punya tugas. Pasangkan dengan benar!",pairs:[["PC (Program Counter)","Menyimpan alamat instruksi berikutnya yang akan diambil"],["IR (Instruction Register)","Menyimpan instruksi yang sedang didekode dan dikerjakan"],["MAR (Memory Address Register)","Menyimpan alamat memori yang akan diakses"],["MDR (Memory Data Register)","Menyimpan data yang baru dibaca dari atau akan ditulis ke memori"],["ACC (Accumulator)","Menyimpan hasil sementara perhitungan ALU"]],exp:"Ingat: MAR berisi alamat, MDR berisi data. PC selalu menunjuk instruksi berikutnya."},
+  {t:"mcq",q:"Program meminta komputer memeriksa apakah nilai 75 lebih besar dari KKM 70. Bagian CPU mana yang melakukan perbandingan ini?",o:["CU","ALU","Register MAR","Bus alamat"],a:1,exp:"Perbandingan (>, <, =) adalah operasi logika, dan itu tugas ALU. CU hanya mengatur agar ALU mengerjakannya."}]},
+{name:"Reaktor Siklus",x:760,y:330,story:"Sekarang bagian paling seru: Reaktor Siklus! CPU bekerja dengan mengulang tiga langkah terus-menerus: Fetch (ambil), Decode (terjemahkan), Execute (kerjakan). Ayo jalankan sendiri sebuah program kecil yang menjumlahkan 7 + 5.",
+ art:ART.cycle,lesson:`<h3>Siklus fetch-decode-execute</h3><ul><li><b>Fetch</b>: alamat di PC disalin ke MAR, instruksi dari RAM dibawa bus data ke MDR lalu ke IR, kemudian PC bertambah 1.</li><li><b>Decode</b>: CU menerjemahkan instruksi di IR, misalnya "ADD 11" berarti tambahkan isi alamat 11 ke ACC.</li><li><b>Execute</b>: instruksi dikerjakan. Bisa melibatkan ALU, membaca memori, atau menulis memori.</li></ul><div class="key">Siklus ini diulang sampai program bertemu instruksi berhenti (HALT).</div>`,
+ ch:[{t:"sim",q:"Jalankan programnya! Di setiap langkah, pilih tahap yang benar."},
+  {t:"order",q:"Urutkan langkah-langkah di dalam tahap <b>Fetch</b>.",items:["Isi PC disalin ke MAR","Instruksi dari RAM dikirim lewat bus data ke MDR","Isi MDR disalin ke IR","PC bertambah 1"],exp:"CPU harus tahu alamatnya dulu (MAR), baru mengambil isinya (MDR), lalu menaruhnya di IR untuk didekode. PC dinaikkan agar menunjuk instruksi berikutnya."}]},
+{name:"Menara Output",x:470,y:360,story:"Hasil perhitungan sudah siap! Kita menuju Menara Output, tempat informasi dikirim keluar dalam bentuk yang bisa dilihat, didengar, atau dicetak oleh manusia.",
+ art:ART.out,lesson:`<h3>Perangkat output dan I/O</h3><ul><li><b>Output visual</b>: monitor, proyektor.</li><li><b>Output cetak</b>: printer, plotter.</li><li><b>Output suara</b>: speaker, headphone.</li><li><b>Perangkat I/O</b>: dapat menerima dan mengirim data, misalnya layar sentuh, modem, dan kartu jaringan.</li></ul><div class="key">Kartu grafis (GPU) mengubah data dari CPU menjadi sinyal gambar yang dikirim ke monitor.</div>`,
+ ch:[{t:"pick",q:"Nyalakan menara! Pilih <b>semua perangkat output</b>.",items:[["Monitor","i-monitor",1],["Keyboard","i-keyboard",0],["Printer","i-printer",1],["Headphone","i-headphone",1],["Mikrofon","i-mic",0],["Proyektor","i-projector",1],["Scanner","i-scanner",0],["Speaker","i-speaker",1]],exp:"Output mengubah data digital menjadi bentuk yang bisa ditangkap indra manusia: gambar, cetakan, atau suara."},
+  {t:"mcq",q:"Layar sentuh (touchscreen) pada ponsel termasuk perangkat...",o:["Input saja","Output saja","Input dan output (I/O)","Penyimpanan"],a:2,exp:"Layar sentuh menampilkan gambar (output) sekaligus menerima sentuhan (input)."}]},
+{name:"Sarang Glitch",x:180,y:350,boss:1,story:"Awas! Virus Glitch mencoba mengacaukan kota motherboard. Kalahkan dia dengan menjawab pertanyaan dengan benar. Setiap jawaban benar menyerang Glitch. Kamu punya 3 nyawa.",ch:[{t:"boss"}]}
+];
+
+const POOL=[
+["Urutan dasar cara kerja komputer adalah...",["Output → Proses → Input","Input → Proses → Output","Proses → Input → Output","Input → Output → Proses"],1,"Data masuk (input), diolah CPU (proses), lalu hasilnya dikeluarkan (output)."],
+["Bus yang membawa sinyal baca/tulis disebut...",["Bus data","Bus alamat","Bus kontrol","Bus USB"],2,"Sinyal perintah seperti read/write dan clock dibawa bus kontrol."],
+["Memori yang menyimpan BIOS/UEFI adalah...",["RAM","Cache","ROM (flash)","Register"],2,"Firmware disimpan di ROM/flash yang nonvolatil agar tetap ada saat listrik mati."],
+["Register yang menyimpan alamat instruksi berikutnya adalah...",["ACC","PC","MDR","IR"],1,"Program Counter (PC) menunjuk alamat instruksi berikutnya."],
+["Tahap ketika CU menerjemahkan instruksi disebut...",["Fetch","Decode","Execute","Store"],1,"Decode adalah tahap penerjemahan instruksi oleh CU."],
+["Prosesor 3,2 GHz berarti...",["3,2 miliar detak clock per detik","3,2 juta instruksi per jam","Memiliki RAM 3,2 GB","Memiliki 32 inti"],0,"1 GHz = 1 miliar siklus per detik."],
+["Mengapa komputer memakai cache?",["Agar harddisk lebih besar","Mengurangi waktu tunggu CPU saat mengambil data yang sering dipakai","Menggantikan RAM","Mendinginkan CPU"],1,"Cache lebih cepat dari RAM dan menyimpan data yang sering dipakai."],
+["Sifat RAM adalah...",["Nonvolatil dan hanya bisa dibaca","Volatil dan bisa dibaca serta ditulis","Permanen seperti SSD","Hanya untuk BIOS"],1,"RAM bisa dibaca dan ditulis, tetapi isinya hilang tanpa listrik."],
+["Operasi 12 × 4 dikerjakan oleh...",["CU","ALU","MAR","Bus data"],1,"Perkalian adalah operasi aritmetika, tugas ALU."],
+["Bus yang bersifat satu arah dari CPU adalah...",["Bus data","Bus alamat","Semua bus","Tidak ada"],1,"Alamat selalu dikirim CPU ke memori atau I/O, jadi bus alamat satu arah."],
+["Sebelum dijalankan CPU, sebuah aplikasi dari SSD harus dimuat ke...",["ROM","RAM","Printer","Bus kontrol"],1,"CPU mengambil instruksi dari memori utama (RAM)."],
+["Register tempat data hasil baca memori diletakkan sementara adalah...",["MAR","MDR","PC","CU"],1,"MDR menampung data yang dibaca dari atau akan ditulis ke memori."],
+["Contoh perangkat I/O adalah...",["Keyboard","Speaker","Modem","Scanner"],2,"Modem mengirim dan menerima data, jadi input sekaligus output."],
+["Bagian yang mengirim sinyal kontrol ke seluruh komponen adalah...",["ALU","CU","RAM","Harddisk"],1,"Control Unit mengatur dan mengoordinasikan kerja komponen."]
+];
+
+/* ---------- STATE ---------- */
+const KEY="mk-petualangan-v1";
+let S={done:{},stars:{},score:0,name:""};
+try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v&&v.done)S=Object.assign(S,v)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let cur=null; // {li, step, miss, score}
+
+function hud(){
+ const st=Object.values(S.stars).reduce((a,b)=>a+b,0);
+ $("#hScore").textContent=S.score;$("#hStar").textContent=st;$("#hDone").textContent=Object.keys(S.done).length;
+}
+const unlocked=i=>i===0||!!S.done[i-1];
+
+/* ---------- PETA ---------- */
+function drawMap(){
+ const traces=[];for(let i=0;i<L.length-1;i++){const a=L[i],b=L[i+1];traces.push(`M${a.x} ${a.y}H${(a.x+b.x)/2}V${b.y}H${b.x}`)}
+ let deco="";for(let i=0;i<26;i++){const x=(i*97)%980+10,y=(i*53)%440+15;deco+=`<circle cx="${x}" cy="${y}" r="3" fill="#2a7a64"/>`}
+ let deco2="";for(let i=0;i<9;i++){const y=30+i*48;deco2+=`<path d="M0 ${y}H60L80 ${y+16}" stroke="#1a5e4d" stroke-width="3" fill="none"/><path d="M1000 ${y+10}H930L912 ${y+26}" stroke="#1a5e4d" stroke-width="3" fill="none"/>`}
+ const here=cur?cur.li:L.findIndex((l,i)=>!S.done[i]);const hi=here<0?L.length-1:here;
+ const nodes=L.map((l,i)=>{
+  const lk=!unlocked(i),dn=!!S.done[i];const st=S.stars[i]||0;
+  const fill=l.boss?"#5a1d22":dn?"#0f5a3a":"#1d2b27";
+  return `<g class="node${lk?" locked":""}" data-i="${i}" tabindex="${lk?-1:0}" role="button" aria-label="Misi ${i+1}: ${l.name}${lk?" (terkunci)":dn?" (selesai)":""}">
+   <ellipse cx="${l.x}" cy="${l.y+48}" rx="70" ry="10" fill="#0005"/>
+   <g stroke="#c98a36" stroke-width="5">${[-30,-10,10,30].map(d=>`<line x1="${l.x+d}" y1="${l.y-44}" x2="${l.x+d}" y2="${l.y-34}"/><line x1="${l.x+d}" y1="${l.y+34}" x2="${l.x+d}" y2="${l.y+44}"/>`).join("")}</g>
+   <rect class="chipbody" x="${l.x-62}" y="${l.y-36}" width="124" height="72" rx="12" fill="${fill}" stroke="${dn?"#7ef0c2":"#3d544c"}" stroke-width="3"/>
+   <rect x="${l.x-62}" y="${l.y-36}" width="124" height="10" rx="5" fill="#ffffff14"/>
+   <text x="${l.x}" y="${l.y-8}" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="17" fill="#f6c879">${i+1}${l.boss?"!":""}</text>
+   <text x="${l.x}" y="${l.y+12}" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="13" fill="#eaf3ef">${l.name}</text>
+   <text x="${l.x}" y="${l.y+29}" text-anchor="middle" font-size="13" fill="${dn?"#f6c879":"#6f8a80"}">${lk?"terkunci":"★".repeat(st)+"☆".repeat(3-st)}</text>
+  </g>`}).join("");
+ const h=L[hi];
+ $("#map").innerHTML=`<rect width="1000" height="470" fill="#124c40"/>${deco2}${deco}
+  ${traces.map(d=>`<path d="${d}" stroke="#0b3a30" stroke-width="16" fill="none"/><path d="${d}" stroke="#d99a45" stroke-width="7" fill="none" stroke-linejoin="round"/><path d="${d}" stroke="#f6c879" stroke-width="2" fill="none" opacity=".6"/>`).join("")}
+  <g opacity=".85"><rect x="350" y="200" width="260" height="90" rx="10" fill="#0d3a31" stroke="#2a7a64" stroke-width="2"/>
+  <text x="480" y="236" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="20" fill="#2f9b7f">KOTA MOTHERBOARD</text>
+  <text x="480" y="260" text-anchor="middle" font-family="Nunito" font-size="13" fill="#5fb59c">klik chip untuk memulai misi</text></g>
+  ${nodes}
+  <use href="#bit" x="${h.x+40}" y="${h.y-82}" width="54" height="54"><animateTransform attributeName="transform" type="translate" values="0 0;0 -6;0 0" dur="1.6s" repeatCount="indefinite"/></use>`;
+ $("#map").querySelectorAll(".node").forEach(n=>{
+  const go=()=>{const i=+n.dataset.i;if(unlocked(i))startLevel(i);else toast()};
+  n.addEventListener("click",go);n.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}});
+ });
+}
+function toast(){const p=$("#panel");p.classList.remove("shake");void p.offsetWidth;p.classList.add("shake")}
+
+/* ---------- PANEL ---------- */
+function home(){
+ cur=null;drawMap();hud();
+ const all=L.every((l,i)=>S.done[i]);
+ const next=L.findIndex((l,i)=>!S.done[i]);
+ $("#panel").innerHTML=`<div class="row"><div class="guide">${guide()}</div><div class="bubble">
+  ${all?`<b>Luar biasa, Bit!</b> Semua misi selesai. Lihat sertifikatmu atau ulangi misi untuk menambah bintang.`:
+  next===0?`Halo! Aku <b>Prof. Chip</b>. Komputer itu seperti kota: ada gerbang masuk, jalan raya, gudang, istana pengatur, dan menara pengumuman. Ayo mulai dari <b>Misi 1: Gerbang Input</b>!`:
+  `Kerja bagus! Misi berikutnya: <b>${L[next].name}</b>. Klik chip-nya di peta atau tombol di bawah.`}</div></div>
+  <div class="actions">${all?`<button class="btn" id="bCert">Lihat sertifikat</button>`:`<button class="btn" id="bGo">Mulai misi ${next+1}</button>`}
+  <button class="btn sec" id="bReset">Mulai ulang</button></div>
+  <div class="fb no" id="rq">Hapus semua kemajuan? <button class="btn sec" id="bYes">Ya, hapus</button> <button class="btn sec" id="bNo">Batal</button></div>`;
+ if(all)$("#bCert").onclick=cert;else $("#bGo").onclick=()=>startLevel(next);
+ $("#bReset").onclick=()=>$("#rq").classList.add("show");
+ $("#bNo").onclick=()=>$("#rq").classList.remove("show");
+ $("#bYes").onclick=()=>{S={done:{},stars:{},score:0,name:""};save();home()};
+}
+
+function startLevel(i){
+ cur={li:i,step:0,miss:0,score:0};drawMap();
+ const l=L[i];cur.steps=l.boss?["story",...l.ch]:["story","lesson",...l.ch];
+ renderStep();$("#panel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function bar(){return `<div class="steps" aria-hidden="true">${cur.steps.map((s,k)=>`<i class="${k<cur.step?"done":k===cur.step?"on":""}"></i>`).join("")}</div>`}
+function shell(inner,nextLabel="Lanjut",enabled=true){
+ const l=L[cur.li];
+ $("#panel").innerHTML=`${bar()}<h2>Misi ${cur.li+1}: ${l.name}</h2>${inner}
+ <div class="actions"><button class="btn" id="bNext" ${enabled?"":"disabled"}>${nextLabel}</button><button class="btn sec" id="bMap">Kembali ke peta</button></div>`;
+ $("#bNext").onclick=next;$("#bMap").onclick=home;
+}
+const enableNext=()=>{const b=$("#bNext");b.disabled=false;b.focus({preventScroll:true})};
+function next(){cur.step++;if(cur.step>=cur.steps.length)finish();else renderStep()}
+function renderStep(){
+ const s=cur.steps[cur.step],l=L[cur.li];
+ if(s==="story")return shell(`<div class="row"><div class="guide">${guide()}</div><div class="bubble">${l.story}</div></div>`,l.boss?"Lawan Glitch!":"Pelajari materi");
+ if(s==="lesson")return shell(`<div class="lesson"><div>${l.lesson}</div><div>${l.art}</div></div>`,"Mulai tantangan");
+ ({pick,match,order,mcq,sim,boss})[s.t](s);
+}
+function addMiss(){cur.miss++}
+function fb(ok,html){const f=$("#fb");f.className="fb show "+(ok?"ok":"no");f.innerHTML=html}
+
+/* pilih banyak */
+function pick(c){
+ const items=shuffle(c.items);
+ shell(`<p>${c.q}</p><div class="grid">${items.map((it,k)=>`<button class="card" data-k="${k}" aria-pressed="false">${it[1]?icon(it[1]):""}${esc(it[0])}</button>`).join("")}</div>
+  <button class="btn sec" id="bChk">Periksa</button><div class="fb" id="fb"></div>`,"Lanjut",false);
+ const cards=[...document.querySelectorAll(".card")];let solved=false;
+ cards.forEach(b=>b.onclick=()=>{if(solved)return;b.classList.toggle("sel");b.classList.remove("wrong");b.setAttribute("aria-pressed",b.classList.contains("sel"))});
+ $("#bChk").onclick=()=>{
+  if(solved)return;let wrong=0,missed=0;
+  cards.forEach(b=>{const it=items[b.dataset.k],sel=b.classList.contains("sel");b.classList.remove("wrong");
+   if(sel&&!it[2]){b.classList.add("wrong");wrong++}if(!sel&&it[2])missed++});
+  if(!wrong&&!missed){solved=true;cards.forEach(b=>{b.classList.add("lock");if(b.classList.contains("sel"))b.classList.add("good")});fb(true,"Tepat sekali! "+c.exp);enableNext()}
+  else{addMiss();fb(false,`Belum tepat. ${wrong?`Ada ${wrong} pilihan yang keliru (bertanda merah). `:""}${missed?`Masih ada ${missed} yang belum dipilih. `:""}Coba lagi!`)}
+ };
+}
+/* pasangkan */
+function match(c){
+ const L1=shuffle(c.pairs.map((p,i)=>[p[0],i])),R=shuffle(c.pairs.map((p,i)=>[p[1],i]));
+ shell(`<p>${c.q}</p><div class="match"><div class="col">${L1.map(x=>`<button class="card" data-s="l" data-i="${x[1]}">${esc(x[0])}</button>`).join("")}</div>
+  <div class="col">${R.map(x=>`<button class="card" data-s="r" data-i="${x[1]}">${esc(x[0])}</button>`).join("")}</div></div><div class="fb" id="fb"></div>`,"Lanjut",false);
+ let selL=null,ok=0;
+ document.querySelectorAll(".match .card").forEach(b=>b.onclick=()=>{
+  if(b.classList.contains("good"))return;
+  if(b.dataset.s==="l"){document.querySelectorAll('[data-s="l"]').forEach(x=>x.classList.remove("sel"));b.classList.add("sel");selL=b;return}
+  if(!selL){fb(false,"Pilih dulu nama di kolom kiri.");return}
+  if(selL.dataset.i===b.dataset.i){selL.classList.remove("sel");selL.classList.add("good","lock");b.classList.add("good","lock");selL=null;ok++;
+   if(ok===c.pairs.length){fb(true,"Semua pasangan benar! "+c.exp);enableNext()}else fb(true,"Benar! Lanjutkan pasangan berikutnya.")}
+  else{addMiss();b.classList.add("wrong");setTimeout(()=>b.classList.remove("wrong"),600);fb(false,"Pasangan itu belum cocok. Baca lagi tugasnya.")}
+ });
+}
+/* urutkan */
+function order(c){
+ const it=shuffle(c.items.map((t,i)=>[t,i]));let pos=0;
+ shell(`<p>${c.q}</p><div class="seq" id="seq" aria-label="Urutanmu"></div><div class="grid">${it.map(x=>`<button class="card" data-i="${x[1]}">${esc(x[0])}</button>`).join("")}</div><div class="fb" id="fb"></div>`,"Lanjut",false);
+ document.querySelectorAll(".grid .card").forEach(b=>b.onclick=()=>{
+  if(b.classList.contains("lock"))return;
+  if(+b.dataset.i===pos){pos++;b.classList.add("good","lock");b.disabled=true;$("#seq").insertAdjacentHTML("beforeend",`<span>${esc(c.items[+b.dataset.i])}</span>`);
+   if(pos===c.items.length){fb(true,"Urutan sempurna! "+c.exp);enableNext()}else fb(true,"Benar, lanjutkan.")}
+  else{addMiss();b.classList.add("wrong");setTimeout(()=>b.classList.remove("wrong"),600);fb(false,`"${esc(c.items[+b.dataset.i])}" belum waktunya. Pikirkan apa yang harus terjadi lebih dulu.`)}
+ });
+}
+/* pilihan ganda */
+function mcq(c){
+ const o=shuffle(c.o.map((t,i)=>[t,i]));
+ shell(`<p><b>${esc(c.q)}</b></p>${o.map(x=>`<button class="opt" data-i="${x[1]}">${esc(x[0])}</button>`).join("")}<div class="fb" id="fb"></div>`,"Lanjut",false);
+ let done=false;
+ document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+  if(done||b.classList.contains("wrong"))return;
+  if(+b.dataset.i===c.a){done=true;b.classList.add("good");fb(true,"Benar! "+c.exp);enableNext()}
+  else{addMiss();b.classList.add("wrong");fb(false,"Kurang tepat. Coba pilihan lain.")}
+ });
+}
+/* simulasi CPU */
+function sim(c){
+ const mem={0:"LOAD 10",1:"ADD 11",2:"STORE 12",3:"HALT",10:7,11:5,12:0};
+ const R={PC:0,MAR:"-",MDR:"-",IR:"-",ACC:0};const PH=["Fetch","Decode","Execute"];let ph=0,halted=false,hotRow=null,hotRegs=[],unit="";
+ shell(`<p>${c.q} Program di RAM akan menghitung <b>7 + 5</b> dan menyimpan hasilnya di alamat 12.</p>
+  <div class="sim"><div class="cpu"><h3>CPU</h3><div class="unit"><div id="uCU">CU</div><div id="uALU" class="alu">ALU</div></div><div class="regs" id="regs"></div></div>
+  <div class="bus" id="bus" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="ram"><h3>RAM</h3><table id="ramT"></table></div></div>
+  <div class="phase">${PH.map(p=>`<button class="btn sec" data-p="${p}">${p}</button>`).join("")}</div>
+  <div class="log" id="log">Tahap apa yang harus dilakukan CPU pertama kali?</div><div class="fb" id="fb"></div>`,"Lanjut",false);
+ const draw=()=>{
+  $("#regs").innerHTML=Object.keys(R).map(k=>`<div class="reg${hotRegs.includes(k)?" hot":""}"><small>${k}</small><b>${esc(R[k])}</b></div>`).join("");
+  $("#ramT").innerHTML=[0,1,2,3,10,11,12].map(a=>`<tr class="${a===hotRow?"hot":a===R.PC&&!halted?"pc":""}"><td>${a}</td><td>${esc(mem[a])}</td></tr>`).join("");
+  $("#uCU").classList.toggle("hot",unit==="cu");$("#uALU").classList.toggle("hot",unit==="alu");
+ };
+ const busGo=()=>{const b=$("#bus");b.classList.remove("go");void b.offsetWidth;b.classList.add("go")};
+ const log=t=>$("#log").innerHTML=t;
+ draw();
+ document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
+  if(halted)return;
+  if(b.dataset.p!==PH[ph]){addMiss();fb(false,`Bukan ${b.dataset.p}. Ingat urutannya: Fetch → Decode → Execute, lalu kembali ke Fetch.`);return}
+  $("#fb").className="fb";hotRow=null;hotRegs=[];unit="";
+  if(ph===0){const a=R.PC;R.MAR=a;R.MDR=mem[a];R.IR=mem[a];R.PC=a+1;hotRow=a;hotRegs=["MAR","MDR","IR","PC"];unit="cu";busGo();
+   log(`<b>Fetch:</b> PC (${a}) disalin ke MAR. Instruksi "${esc(mem[a])}" dibawa bus data ke MDR, lalu ke IR. PC naik menjadi ${R.PC}. <i>Tahap berikutnya?</i>`)}
+  else if(ph===1){unit="cu";hotRegs=["IR"];const[op,ad]=String(R.IR).split(" ");
+   const m={LOAD:`ambil data dari alamat ${ad} dan taruh di ACC`,ADD:`tambahkan isi alamat ${ad} ke ACC memakai ALU`,STORE:`tulis isi ACC ke alamat ${ad}`,HALT:"hentikan program"}[op];
+   log(`<b>Decode:</b> CU menerjemahkan "${esc(R.IR)}" artinya <b>${m}</b>. <i>Tahap berikutnya?</i>`)}
+  else{const[op,adS]=String(R.IR).split(" ");const ad=+adS;
+   if(op==="LOAD"){R.MAR=ad;R.MDR=mem[ad];R.ACC=mem[ad];hotRow=ad;hotRegs=["MAR","MDR","ACC"];busGo();log(`<b>Execute:</b> MAR = ${ad}, nilai ${mem[ad]} dibaca ke MDR lalu ke ACC. ACC sekarang ${R.ACC}.`)}
+   else if(op==="ADD"){R.MAR=ad;R.MDR=mem[ad];const old=R.ACC;R.ACC=old+mem[ad];hotRow=ad;hotRegs=["MAR","MDR","ACC"];unit="alu";busGo();log(`<b>Execute:</b> nilai ${mem[ad]} dibaca dari alamat ${ad}. ALU menghitung ${old} + ${mem[ad]} = ${R.ACC}, hasilnya di ACC.`)}
+   else if(op==="STORE"){R.MAR=ad;R.MDR=R.ACC;mem[ad]=R.ACC;hotRow=ad;hotRegs=["MAR","MDR"];busGo();log(`<b>Execute:</b> isi ACC (${R.ACC}) dikirim lewat MDR dan bus data, lalu ditulis ke RAM alamat ${ad}.`)}
+   else{halted=true;log(`<b>Execute:</b> HALT. Program selesai! RAM alamat 12 sekarang berisi <b>${mem[12]}</b>.`);
+    fb(true,"Hebat! Kamu baru saja menjalankan 4 instruksi = 12 tahap siklus. Prosesor sungguhan melakukan ini miliaran kali per detik.");enableNext()}}
+  ph=(ph+1)%3;draw();
+ });
+}
+/* bos */
+function boss(){
+ const q=shuffle(POOL);let k=0,hp=6,lives=3;
+ const render=()=>{
+  if(hp<=0){cur.miss=3-lives;cur.bossWin=true;
+   shell(`<div class="boss"><div>${guide(110)}</div><div><h3>Glitch kalah!</h3><p>Kota motherboard kembali aman. Kamu menjawab dengan ${lives} nyawa tersisa.</p></div></div>`,"Ambil hadiah",true);return}
+  if(lives<=0||k>=q.length){shell(`<div class="boss"><div><svg viewBox="0 0 120 120" width="110"><use href="#glitch"/></svg></div><div><h3>Glitch masih bertahan...</h3><p>Jangan menyerah! Baca lagi materi di misi sebelumnya, lalu coba lagi.</p><button class="btn" id="bAgain">Coba lagi</button></div></div>`,"Lanjut",false);$("#bAgain").onclick=boss;return}
+  const [t,o,a,e]=q[k];const opts=shuffle(o.map((x,i)=>[x,i]));
+  shell(`<div class="boss"><div><svg viewBox="0 0 120 120" width="110" id="gl"><use href="#glitch"/></svg></div><div>
+   <b>Virus Glitch</b><div class="bar"><i style="width:${hp/6*100}%"></i></div><span class="hearts" aria-label="${lives} nyawa">${"♥".repeat(lives)}${"♡".repeat(3-lives)}</span></div></div>
+   <p><b>Soal ${k+1}:</b> ${esc(t)}</p>${opts.map(x=>`<button class="opt" data-i="${x[1]}">${esc(x[0])}</button>`).join("")}<div class="fb" id="fb"></div>`,"Soal berikutnya",false);
+  let answered=false;
+  document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+   if(answered)return;answered=true;const right=+b.dataset.i===a;
+   document.querySelectorAll(".opt").forEach(x=>{if(+x.dataset.i===a)x.classList.add("good")});
+   if(right){hp--;fb(true,"Serangan kena! "+e);const g=$("#gl");g.classList.add("shake")}else{lives--;b.classList.add("wrong");fb(false,"Glitch menyerang balik! "+e)}
+   k++;const n=$("#bNext");n.onclick=render;enableNext();
+  });
+ };
+ render();
+}
+function finish(){
+ const i=cur.li,st=cur.miss===0?3:cur.miss<=2?2:1;
+ const pts=Math.max(40,(cur.steps.length-(L[i].boss?1:2))*100-cur.miss*20)+(L[i].boss?200:0);
+ S.best=S.best||{};S.best[i]=Math.max(S.best[i]||0,pts);
+ S.score=Object.values(S.best).reduce((a,b)=>a+b,0);
+ S.done[i]=1;S.stars[i]=Math.max(S.stars[i]||0,st);save();hud();drawMap();
+ const last=i===L.length-1;
+ $("#panel").innerHTML=`<div class="row"><div class="guide">${guide()}</div><div class="bubble"><h3>Misi "${L[i].name}" selesai!</h3>
+  <div class="stars" aria-label="${st} bintang">${"★".repeat(st)}${"☆".repeat(3-st)}</div>
+  <p>Kesalahan: ${cur.miss}. Poin misi: ${pts}. ${st<3?"Ulangi misi ini kapan saja untuk meraih 3 bintang.":"Sempurna, tanpa kesalahan!"}</p></div></div>
+  <div class="actions">${last?`<button class="btn" id="bC">Lihat sertifikat</button>`:i+1<L.length?`<button class="btn" id="bN">Lanjut ke misi ${i+2}</button>`:""}<button class="btn sec" id="bM">Kembali ke peta</button></div>`;
+ cur=null;
+ if($("#bN"))$("#bN").onclick=()=>startLevel(i+1);
+ if($("#bC"))$("#bC").onclick=cert;
+ $("#bM").onclick=home;
+}
+function cert(){
+ cur=null;drawMap();
+ const st=Object.values(S.stars).reduce((a,b)=>a+b,0);
+ const d=new Date();const tgl=d.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
+ $("#panel").innerHTML=`<div class="cert"><svg viewBox="0 0 120 130" width="90"><use href="#chip"/></svg>
+  <h2>Sertifikat Penjelajah Komputer</h2><p>Diberikan kepada</p>
+  <input id="nm" placeholder="Tulis nama dan kelasmu" value="${esc(S.name||"")}" aria-label="Nama dan kelas">
+  <p>yang telah menyelesaikan petualangan <b>Mekanisme Kerja Komputer</b><br>dengan skor <b>${S.score}</b> dan <b>${st}/21</b> bintang.</p>
+  <div class="stars">${"★".repeat(Math.min(3,Math.round(st/7)))}${"☆".repeat(3-Math.min(3,Math.round(st/7)))}</div>
+  <p class="small">${tgl} · Informatika Kelas XII</p></div>
+  <div class="actions"><button class="btn" id="bCopy">Salin hasil untuk guru</button><button class="btn sec" id="bM">Kembali ke peta</button></div><div class="fb" id="fb"></div>`;
+ $("#nm").oninput=e=>{S.name=e.target.value;save()};
+ $("#bM").onclick=home;
+ $("#bCopy").onclick=async()=>{
+  const lines=L.map((l,i)=>`${i+1}. ${l.name}: ${S.stars[i]||0} bintang`).join("\n");
+  const txt=`Hasil Petualangan di Dalam Komputer\nNama: ${S.name||"-"}\nSkor: ${S.score}\nBintang: ${st}/21\n${lines}\nTanggal: ${tgl}`;
+  try{await navigator.clipboard.writeText(txt);fb(true,"Hasil tersalin. Tempelkan ke tugas kelas atau kirim ke guru.")}
+  catch(e){fb(true,`Salin manual teks berikut:<br><pre style="white-space:pre-wrap">${esc(txt)}</pre>`)}
+ };
+}
+home();
+}
+</script>
+</body>
+</html>
